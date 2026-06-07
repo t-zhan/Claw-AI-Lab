@@ -7,6 +7,7 @@ from typing import Any, Mapping
 
 import pytest
 
+from researchclaw.llm import create_llm_client
 from researchclaw.llm.client import LLMClient, LLMConfig, LLMResponse, _NEW_PARAM_MODELS
 
 
@@ -231,6 +232,59 @@ def test_from_rc_config_reads_api_key_from_env_when_missing(
     )
     client = LLMClient.from_rc_config(rc_config)
     assert client.config.api_key == "env-key"
+
+
+def test_create_llm_client_returns_acp_client_for_acp_provider():
+    from researchclaw.llm.acp_client import ACPClient
+
+    rc_config = SimpleNamespace(
+        llm=SimpleNamespace(
+            provider="acp",
+            acp=SimpleNamespace(
+                agent="claude",
+                cwd=".",
+                acpx_command="",
+                session_name="researchclaw",
+                timeout_sec=900,
+            ),
+        )
+    )
+
+    client = create_llm_client(rc_config)
+
+    assert isinstance(client, ACPClient)
+    assert client.config.agent == "claude"
+    assert client.config.session_name == "researchclaw"
+
+
+def test_acp_chat_returns_agent_model_and_flattens_messages(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from researchclaw.llm.acp_client import ACPClient, ACPConfig
+
+    client = ACPClient(ACPConfig(agent="claude"))
+    captured: dict[str, str] = {}
+
+    def fake_send(prompt: str) -> str:
+        captured["prompt"] = prompt
+        return "done"
+
+    monkeypatch.setattr(client, "_send_prompt", fake_send)
+
+    resp = client.chat(
+        [{"role": "assistant", "content": "draft"}, {"role": "user", "content": "hello"}],
+        model="gpt-5.4",
+        max_tokens=12,
+        temperature=0.1,
+        json_mode=True,
+        system="system-note",
+    )
+
+    assert resp.content == "done"
+    assert resp.model == "acp:claude"
+    assert "[System]\nsystem-note" in captured["prompt"]
+    assert "[Previous Response]\ndraft" in captured["prompt"]
+    assert captured["prompt"].endswith("hello")
 
 
 def test_new_param_models_contains_expected_models():
