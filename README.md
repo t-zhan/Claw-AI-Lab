@@ -183,6 +183,29 @@ sandbox:
 
 Open **http://localhost:5903/** → Submit your research topic and let the agents work.
 
+### 4. Optional: Use Claude Code / Codex / Gemini via ACP
+
+If you want to use an ACP-compatible CLI agent instead of direct API calls:
+
+```bash
+npm install -g acpx
+```
+
+```yaml
+llm:
+  provider: "acp"
+  acp:
+    agent: "claude"              # or codex / gemini
+    cwd: "."
+    session_name: "researchclaw"
+    timeout_sec: 1800
+    acpx_command: ""             # optional; auto-detect from PATH when empty
+```
+
+`acpx` is the ACP bridge binary used by ResearchClaw's `ACPClient`.
+It starts/reuses named sessions and forwards prompts to your selected CLI agent.
+Without `acpx`, ACP mode preflight fails and `llm.provider: "acp"` cannot run.
+
 ---
 
 ## 💡 Tips to Get the Best Results
