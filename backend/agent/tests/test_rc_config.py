@@ -207,6 +207,30 @@ def test_rcconfig_from_dict_happy_path(tmp_path: Path):
     assert config.llm.fallback_models == ("gpt-4o-mini", "gpt-4o")
 
 
+def test_rcconfig_from_dict_parses_nested_acp_settings(tmp_path: Path):
+    data = _valid_config_data()
+    data["llm"] = {
+        "provider": "acp",
+        "api_key_env": "UNUSED_FOR_ACP",
+        "acp": {
+            "agent": "claude",
+            "cwd": "/tmp/workspace",
+            "acpx_command": "/usr/local/bin/acpx",
+            "session_name": "lab-session",
+            "timeout_sec": 1800,
+        },
+    }
+
+    config = RCConfig.from_dict(data, project_root=tmp_path, check_paths=False)
+
+    assert config.llm.provider == "acp"
+    assert config.llm.acp.agent == "claude"
+    assert config.llm.acp.cwd == "/tmp/workspace"
+    assert config.llm.acp.acpx_command == "/usr/local/bin/acpx"
+    assert config.llm.acp.session_name == "lab-session"
+    assert config.llm.acp.timeout_sec == 1800
+
+
 def test_rcconfig_from_dict_missing_fields_raises_value_error(tmp_path: Path):
     data = _valid_config_data()
     del data["runtime"]

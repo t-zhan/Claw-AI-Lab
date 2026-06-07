@@ -25,8 +25,8 @@ openclaw_bridge:
   use_web_fetch: false
 
 llm:
-  provider: "openai-compatible"
-  base_url: "your-api-endpoint" # Recommended api provider, such as https://api.vectorengine.ai/ & http://www.longcatcloud.com/
+  provider: "openai-compatible" # HTTP API providers: openai-compatible/openai/anthropic/openrouter/deepseek/novita; use "acp" to route prompts through acpx to Claude Code/Codex/Gemini CLI
+  base_url: "your-api-endpoint" # Recommended API provider, such as https://api.vectorengine.ai/ & http://www.longcatcloud.com/
   api_key: "your-api-key"
   api_key_env: "RESEARCHCLAW_API_KEY"
   primary_model: "gpt-5.4"
@@ -37,12 +37,18 @@ llm:
   fallback_models:
     - "qwen3.5-plus"
     - "qwen-plus"
+  acp:                         # Only used when provider == "acp"
+    agent: "claude"            # ACP agent CLI name, e.g. claude / codex / gemini
+    cwd: "."                   # Agent working directory; does NOT replace Claw AI Lab's experiment sandbox
+    acpx_command: ""           # Optional acpx path; empty = auto-detect from PATH
+    session_name: "researchclaw" # Persistent ACP session name; keeps cross-stage context
+    timeout_sec: 1800          # Per-prompt timeout for the ACP agent
 
 security:
   hitl_required_stages: []
 
 experiment:
-  mode: "sandbox"
+  mode: "sandbox"              # Experiment/code execution is still managed by Claw AI Lab's sandbox/docker/remote pipeline
   time_budget_sec: 2400
   max_iterations: 3
   metric_key: "primary_metric"

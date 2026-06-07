@@ -171,6 +171,20 @@ sandbox:
   python_path: "/absolute/path/to/clawailab/bin/python"  # Get this path by running: conda activate clawailab && which python
 ```
 
+If you want to use an ACP agent such as Claude Code via `acpx`, switch the LLM block to:
+
+```yaml
+llm:
+  provider: "acp"
+  acp:
+    agent: "claude"
+    cwd: "."
+    session_name: "researchclaw"
+    timeout_sec: 1800
+```
+
+`llm.provider: "acp"` only changes the conversational provider. Experiment execution still uses Claw AI Lab's own `experiment.mode` pipeline (`sandbox` / `docker` / `ssh_remote` / `colab_drive`).
+
 ### 3. Run
 
 ```bash
@@ -236,15 +250,21 @@ openclaw_bridge:
 
 # === LLM ===
 llm:
-  provider: "openai-compatible"   # LLM provider: "openai-compatible" | "openai" | "deepseek" | "acp"
+  provider: "openai-compatible"   # LLM provider: HTTP API ("openai-compatible" | "openai" | "anthropic" | "openrouter" | "deepseek" | "novita") or ACP agent ("acp")
   api_key: "sk-your-key"          # ⚠️ **IMPORTANT** API key (or use api_key_env to read from environment)
   api_key_env: "RESEARCHCLAW_API_KEY"  # Environment variable name for API key (fallback)
   primary_model: "gpt-5.4"        # ⚠️ **IMPORTANT** Main model for research, analysis, and writing
-  coding_model: "gpt-5.4"         # ⚠️ **IMPORTANT** Model for code generation (S11)
+  coding_model: "gpt-5.4"         # ⚠️ **IMPORTANT** Model for code generation (S11); ignored by ACP agents, which pick their own underlying model/tool behavior
   image_model: "gemini-3-pro-image-preview"  # ⚠️ **IMPORTANT** Model for figure generation in paper
   fallback_models:                # Fallback model chain — used when primary model fails
     - "qwen3.5-plus"
     - "qwen-plus"
+  acp:                            # Only used when provider == "acp"
+    agent: "claude"               # ACP agent CLI name, e.g. claude / codex / gemini
+    cwd: "."                      # Agent working directory; does NOT replace the experiment sandbox
+    acpx_command: ""              # Optional absolute path to acpx; empty = auto-detect from PATH
+    session_name: "researchclaw"  # Named ACP session reused across stages for persistent context
+    timeout_sec: 1800             # Per-prompt timeout for ACP calls
 
 # === Security ===
 security:
@@ -252,7 +272,7 @@ security:
 
 # === Experiment ===
 experiment:
-  mode: "sandbox"                 # Execution mode: "sandbox" (local Python) | "docker" | "simulated"
+  mode: "sandbox"                 # Execution mode for actual code runs: "sandbox" (local Python) | "docker" | "simulated" | "ssh_remote" | "colab_drive"
   time_budget_sec: 2400           # ⚠️ **IMPORTANT** Max wall-clock time per experiment run (seconds)
   max_iterations: 3               # Number of iterative refinement cycles in S15 (Edit-Run-Eval loop)
   metric_key: "primary_metric"    # Name of the primary evaluation metric
@@ -272,6 +292,36 @@ prompts:
 ```
 
 </details>
+
+### API providers vs ACP (`acpx`) agent provider
+
+- **HTTP API providers** (`openai`, `anthropic`, `openrouter`, `deepseek`, `openai-compatible`, etc.) are handled by `LLMClient`. Calls are request/response and Claw AI Lab controls model selection, fallback chain, token budget, JSON mode, and retry behavior.
+- **ACP provider** (`llm.provider: "acp"`) is handled by `ACPClient`, which shells out through `acpx` to an ACP-compatible agent such as Claude Code, Codex CLI, or Gemini CLI. It reuses a named session (`llm.acp.session_name`) so the external agent keeps context across pipeline stages.
+- In the current integration, ACP is wired in at the **`llm.chat()` layer only**. `ACPClient.chat()` flattens messages into a prompt, sends it to `acpx`, and returns text back to the pipeline. It does **not** replace Claw AI Lab's internal code harness.
+- Code generation and execution stages still use Claw AI Lab's own pipeline components: the S11 codegen runtime, the S12/S14/S15 claw-engine turn loops, and the configured experiment runtime (`sandbox` / `docker` / `ssh_remote` / `colab_drive`). Workspace preparation, file collection, smoke tests, and sandbox execution remain managed by Claw AI Lab.
+- If the ACP agent is Claude Code, it may still use its own tools inside `llm.acp.cwd`, but without a dedicated bridge it is treated here as a provider, not as the authoritative experiment runner or artifact collector.
+
+Two common configurations:
+
+```yaml
+# API provider: Claw AI Lab controls model/fallback/token behavior
+llm:
+  provider: "anthropic"
+  api_key_env: "ANTHROPIC_API_KEY"
+  primary_model: "claude-sonnet-4-5"
+  coding_model: "claude-sonnet-4-5"
+```
+
+```yaml
+# ACP provider: delegate prompts to Claude Code (or another ACP agent)
+llm:
+  provider: "acp"
+  acp:
+    agent: "claude"
+    cwd: "."
+    session_name: "researchclaw"
+    timeout_sec: 1800
+```
 
 <!-- ---
 
